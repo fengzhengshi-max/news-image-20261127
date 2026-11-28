@@ -1,57 +1,35 @@
-"""news-image-20261127 entry point.
+#!/usr/bin/env python3
+"""Entry point for the news-image-20261127 competition.
 
-Ships the finished front-page image (``entry.png``) that sits next to
-this file into the grader output directory. The image is drawn by
-``draw.py`` and approved as-is, so this entry point does a plain byte
-copy: no re-rendering, no network, and every run produces identical
-bytes.
-
-The output directory comes from the ``MAKEFUN_OUTPUT_DIR`` environment
-variable and falls back to ``/output`` when it is unset.
+Copies the front-page image this repository ships (entry.png, drawn by
+draw.py) into the directory the grader reads, taken from the
+MAKEFUN_OUTPUT_DIR environment variable and defaulting to "out".
 """
 
 import os
 import shutil
 from pathlib import Path
 
-SOURCE_NAME = "entry.png"
-DEFAULT_OUTPUT_DIR = "/output"
-# First eight bytes of every PNG file; checked before copying so a
-# damaged or swapped source fails loudly instead of shipping quietly.
-PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+IMAGE_NAME = "entry.png"
 
 
-def check_png_header(path: Path) -> None:
-    """Raise if ``path`` is missing or does not start with a PNG header."""
-    if not path.is_file():
-        raise FileNotFoundError(f"source image not found: {path}")
-    with path.open("rb") as handle:
-        header = handle.read(len(PNG_MAGIC))
-    if header != PNG_MAGIC:
-        raise ValueError(f"source image is not a PNG file: {path}")
-
-
-def locate_source() -> Path:
-    """Return the path of the image shipped beside this script."""
-    here = Path(__file__).resolve().parent
-    return here / SOURCE_NAME
-
-
-def locate_destination_dir() -> Path:
-    """Return the output directory, honouring the environment first."""
-    chosen = os.environ.get("MAKEFUN_OUTPUT_DIR") or DEFAULT_OUTPUT_DIR
-    return Path(chosen)
+def resolve_target() -> Path:
+    """Work out where the image has to land."""
+    raw = os.environ.get("MAKEFUN_OUTPUT_DIR", "")
+    folder = Path(raw.strip() or "out")
+    if not folder.is_absolute():
+        folder = Path.cwd() / folder
+    return folder / IMAGE_NAME
 
 
 def main() -> None:
-    source = locate_source()
-    check_png_header(source)
-    target_dir = locate_destination_dir()
-    target_dir.mkdir(parents=True, exist_ok=True)
-    destination = target_dir / SOURCE_NAME
-    shutil.copyfile(source, destination)
-    if destination.stat().st_size != source.stat().st_size:
-        raise IOError(f"copy incomplete: {destination}")
+    source = Path(__file__).resolve().parent / IMAGE_NAME
+    if not source.is_file():
+        raise SystemExit(f"missing image next to main.py: {source}")
+    target = resolve_target()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+    print(f"wrote {target}")
 
 
 if __name__ == "__main__":
